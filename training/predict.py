@@ -6,11 +6,11 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def main():
     model = YOLO(
-        str(ROOT / "runs/baseline/weights/best.pt")
+        str(ROOT / "runs/experiment-02/weights/best.pt")
     )
 
     results = model.predict(
-        source=str(ROOT / "samples/mri.jpg"),
+        source=str(ROOT / "samples"),
         conf=0.25,
         save=True,
         project=str(ROOT / "runs"),
