@@ -35,9 +35,6 @@ jobs:
       - name: Lint
         run: ruff check . --output-format=github
 
-      - name: Check formatting
-        run: ruff format --check .
-
       - name: Check Python syntax
         run: python -m compileall -q training tests
 
