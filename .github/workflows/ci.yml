@@ -1,0 +1,92 @@
+name: Continuous Integration
+
+on:
+  push:
+    branches:
+      - main
+
+  workflow_dispatch:
+
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    name: Code Quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Setup Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+
+      - name: Install Ruff
+        run: python -m pip install ruff
+
+      - name: Lint
+        run: ruff check . --output-format=github
+
+      - name: Check formatting
+        run: ruff format --check .
+
+      - name: Check Python syntax
+        run: python -m compileall -q training tests
+
+  test:
+    name: Automated Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    needs: quality
+
+    env:
+      YOLO_AUTOINSTALL: "false"
+      MPLBACKEND: Agg
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Setup Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
+
+      - name: Upgrade pip
+        run: python -m pip install --upgrade pip
+
+      - name: Install CPU PyTorch
+        run: |
+          python -m pip install torch torchvision \
+            --index-url https://download.pytorch.org/whl/cpu
+
+      - name: Install dependencies
+        run: |
+          python -m pip install \
+            -r requirements.txt \
+            -r requirements-dev.txt
+
+      - name: Verify dependencies
+        run: python -m pip check
+
+      - name: Run tests
+        run: python -m pytest
+
+      - name: Verify PyTorch
+        run: |
+          python -c "import torch; print(torch.__version__)"
