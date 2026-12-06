@@ -1,0 +1,18 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Dataset
+datasets/
+*.zip
+
+# Model weights
+*.pt
+*.onnx
+
+# Training outputs
+runs/
+
+# Environment
+.env
