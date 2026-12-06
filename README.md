@@ -1,0 +1,182 @@
+# NeuroSight
+
+A deep learning-based brain tumor detection system that identifies and localizes suspected tumors in brain MRI images using YOLO and PyTorch.
+
+NeuroSight is an educational computer vision project focused on model training, object detection, and evaluation for medical imaging.
+
+## Features
+
+- Brain tumor detection and localization using YOLO11n
+- Transfer learning with pretrained model weights
+- MRI image and bounding box dataset support
+- Model training and validation with Ultralytics
+- Model checkpoints and training metrics
+- Inference with bounding boxes and confidence scores
+- CPU and compatible NVIDIA CUDA GPU support
+
+## Tech Stack
+
+| Technology | Purpose |
+| --- | --- |
+| Python | Core programming language |
+| PyTorch | Deep learning framework |
+| Ultralytics YOLO | Object detection, training, and inference |
+| OpenCV | Image processing |
+| NumPy | Numerical computation |
+| Matplotlib | Data and training result visualization |
+
+## Dataset
+
+The project uses the [Ultralytics Brain Tumor Dataset](https://docs.ultralytics.com/datasets/detect/brain-tumor/) in NDJSON format.
+
+| Split | Images |
+| --- | ---: |
+| Training | 994 |
+| Validation | 121 |
+| Total | 1,115 |
+
+The dataset contains MRI images and bounding box annotations for tumor localization. The NDJSON file provides image references, annotations, and dataset splits. Ultralytics can download and convert the referenced data during training.
+
+The current dataset does not include a separate test split. Independent, patient-level evaluation is needed before making claims about generalization.
+
+## Project Structure
+
+```text
+neurosight/
+├── datasets/
+│   └── brain-tumor.ndjson
+├── training/
+│   └── train.py
+├── runs/                 # Generated training results
+├── samples/              # Sample MRI images for inference
+├── requirements.txt
+├── .gitignore
+└── README.md
+```
+
+## Getting Started
+
+### 1. Clone the repository
+
+```bash
+git clone https://github.com/vixvify/neurosight.git
+cd neurosight
+```
+
+### 2. Create a virtual environment
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+```
+
+For Linux or macOS, activate the environment with `source .venv/bin/activate`.
+
+### 3. Install dependencies
+
+```bash
+python -m pip install --upgrade pip
+python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+python -m pip install ultralytics opencv-python numpy matplotlib
+```
+
+For NVIDIA GPU training, use the compatible CUDA-enabled PyTorch installation command from the [official PyTorch website](https://pytorch.org/get-started/locally/) instead of the CPU-only command.
+
+### 4. Prepare the dataset
+
+Download the NDJSON dataset from Ultralytics and place it at:
+
+```text
+datasets/brain-tumor.ndjson
+```
+
+Image URLs must remain accessible for the initial download. Dataset files and generated model weights should not be committed to Git.
+
+### 5. Train the model
+
+```bash
+python training/train.py
+```
+
+The baseline configuration uses the pretrained `yolo11n.pt` model and fine-tunes it on the MRI dataset.
+
+| Parameter | Baseline configuration |
+| --- | --- |
+| Model | YOLO11n |
+| Epochs | 5 |
+| Image size | 640 |
+| Batch size | 8 |
+| Device | CUDA if available, otherwise CPU |
+| DataLoader workers | 0 |
+| Random seed | 42 |
+
+The baseline settings are intended for initial experimentation, not final model performance.
+
+### 6. Run inference
+
+Place an authorized sample MRI image at `samples/mri.jpg`, then run:
+
+```bash
+yolo predict model=runs/baseline/weights/best.pt source=samples/mri.jpg conf=0.25 device=cpu project=runs name=prediction
+```
+
+Replace `baseline` with the actual training run directory if Ultralytics created a different name, such as `baseline2`.
+
+The prediction output contains bounding boxes and confidence scores for detected regions. A confidence score is not a calibrated probability of disease, and an empty detection does not establish the absence of a tumor.
+
+### 7. Evaluate the model
+
+```bash
+yolo val model=runs/baseline/weights/best.pt data=datasets/brain-tumor.ndjson split=val device=cpu workers=0
+```
+
+Use the actual checkpoint path and, if needed, the local dataset YAML generated during conversion.
+
+## Training Workflow
+
+```mermaid
+flowchart TD
+    A[MRI Dataset] --> B[Data Preparation]
+    B --> C[Pretrained YOLO11n]
+    C --> D[Fine-tuning with PyTorch]
+    D --> E[Model Validation]
+    E --> F[Trained Model Weights]
+    F --> G[MRI Inference]
+    G --> H[Bounding Boxes and Confidence Scores]
+```
+
+## Evaluation Metrics
+
+| Metric | Description |
+| --- | --- |
+| Precision | Proportion of predicted detections that match ground truth |
+| Recall | Proportion of ground-truth objects successfully detected |
+| IoU | Overlap between predicted and ground-truth bounding boxes |
+| mAP@50 | Mean average precision at an IoU threshold of 0.50 |
+| mAP@50:95 | Mean average precision across IoU thresholds from 0.50 to 0.95 |
+
+Training results are generated under `runs/`, including model checkpoints, loss curves, and validation metrics. No final performance benchmark is reported yet.
+
+## Roadmap
+
+- [x] Prepare MRI dataset
+- [x] Train initial YOLO11n baseline
+- [ ] Evaluate and optimize model performance
+- [ ] Establish an independent patient-level test set
+- [ ] Improve dataset coverage, including tumor-free images
+- [ ] Build a FastAPI inference service
+- [ ] Develop a Next.js MRI analysis interface
+- [ ] Add automated testing and Docker deployment
+- [ ] Explore ONNX export and inference optimization
+
+## Disclaimer
+
+NeuroSight is intended for educational and research purposes only. It is not a clinically validated medical device and must not be used for medical diagnosis, treatment decisions, or screening. Do not upload identifiable patient data to the project.
+
+## Acknowledgments
+
+- [Ultralytics](https://github.com/ultralytics/ultralytics)
+- [PyTorch](https://pytorch.org/)
+- [Ultralytics Brain Tumor Dataset](https://docs.ultralytics.com/datasets/detect/brain-tumor/)
+
+Review the applicable dataset and software licenses before redistribution or commercial use.
