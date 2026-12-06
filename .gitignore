@@ -3,9 +3,9 @@
 __pycache__/
 *.pyc
 
-# Dataset
-datasets/
-*.zip
+# Datasets
+datasets
+*.cache
 
 # Model weights
 *.pt
