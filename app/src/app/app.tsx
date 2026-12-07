@@ -6,7 +6,7 @@ export function App() {
     <>
       <header className="site-header">
         <div className="frame brand">
-          <ScanLine size={21} strokeWidth={1.65} aria-hidden="true" />
+          <span className="brand-mark"><ScanLine size={18} strokeWidth={1.65} aria-hidden="true" /></span>
           NeuroSight
         </div>
       </header>

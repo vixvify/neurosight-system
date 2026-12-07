@@ -1,4 +1,6 @@
-import { LoaderCircle, ScanLine, Upload } from "lucide-react";
+import {
+  Crosshair, ImagePlus, LoaderCircle, ScanLine,
+} from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { analyzeImage, MAX_IMAGE_BYTES } from "./detection.api";
 import type { DetectionResult } from "./detection.api";
@@ -38,7 +40,7 @@ export function DetectionWorkspace() {
     setError("");
   }
 
-  async function analyze() {
+  async function scan() {
     if (!file || busy) return;
     setError("");
     setResult(undefined);
@@ -53,124 +55,144 @@ export function DetectionWorkspace() {
     }
   }
 
+  const status = busy ? "Scanning" : result ? "Scan complete" : file ? "Ready to scan" : "Awaiting image";
+
   return (
     <>
       <div className="workspace-heading">
-        <h1>Brain MRI detection</h1>
-        <button className="primary" disabled={!file || busy} onClick={analyze}>
-          {busy ? <LoaderCircle className="spinner" size={16} aria-hidden="true" /> : <ScanLine size={16} aria-hidden="true" />}
-          {busy ? "Analyzing…" : "Analyze image"}
-        </button>
+        <h1>Brain MRI analysis</h1>
+        <p>Scan a single image for suspected tumor regions.</p>
       </div>
-      <div className="workspace">
-        <section className="scan" aria-labelledby="scan-title">
-          <div className="panel-heading">
-            <h2 id="scan-title">MRI image</h2>
-            {file && (
-              <div className="file-controls">
-                <span className="filename" title={file.name}>{file.name}</span>
-                <button className="secondary" disabled={busy} onClick={() => input.current?.click()}>
-                  Replace image
-                </button>
-              </div>
-            )}
+      <div
+        className={`workspace ${dragging ? "is-dragging" : ""}`}
+        onDragEnter={(event) => {
+          if (!event.dataTransfer.types.includes("Files")) return;
+          event.preventDefault();
+          if (++dragDepth.current === 1 && !busy) setDragging(true);
+        }}
+        onDragOver={(event) => {
+          if (event.dataTransfer.types.includes("Files")) {
+            event.preventDefault();
+            event.dataTransfer.dropEffect = busy ? "none" : "copy";
+          }
+        }}
+        onDragLeave={() => {
+          dragDepth.current = Math.max(0, dragDepth.current - 1);
+          if (!dragDepth.current) setDragging(false);
+        }}
+        onDrop={(event) => {
+          if (!event.dataTransfer.files.length && !event.dataTransfer.types.includes("Files")) return;
+          event.preventDefault();
+          dragDepth.current = 0;
+          setDragging(false);
+          chooseFiles(event.dataTransfer.files);
+        }}
+      >
+        <section className={`scanner ${busy ? "is-scanning" : ""}`} aria-labelledby="viewer-title">
+          <div className="scanner-header">
+            <h2 id="viewer-title"><ScanLine size={17} aria-hidden="true" /> Image viewer</h2>
+            <span className="scan-status" role="status"><i aria-hidden="true" />{status}</span>
           </div>
-          <input
-            hidden ref={input} type="file" aria-label="Choose MRI image"
-            accept="image/jpeg,image/png,.jpg,.jpeg,.png" disabled={busy}
-            onChange={(event) => {
-              chooseFiles(event.currentTarget.files);
-              event.currentTarget.value = "";
-            }}
-          />
-          <div
-            className={`viewer ${dragging ? "dragging" : ""}`}
-            onDragEnter={(event) => {
-              event.preventDefault();
-              if (++dragDepth.current === 1 && !busy) setDragging(true);
-            }}
-            onDragOver={(event) => event.preventDefault()}
-            onDragLeave={() => {
-              if (--dragDepth.current <= 0) {
-                dragDepth.current = 0;
-                setDragging(false);
-              }
-            }}
-            onDrop={(event) => {
-              event.preventDefault();
-              dragDepth.current = 0;
-              setDragging(false);
-              chooseFiles(event.dataTransfer.files);
-            }}
-          >
+          <div className={`viewer ${preview ? "has-upload" : ""}`}>
             {preview ? (
-              <div className="image-layer">
-                <img key={preview} src={preview} alt="Uploaded MRI slice" />
+              <div className="image-layer" key={preview}>
+                <img className="mri-image" src={preview} alt="Uploaded MRI slice" />
+                {busy && <div className="scan-sweep" aria-hidden="true" />}
+                {!busy && result && <div className="scan-flash" aria-hidden="true" />}
                 {result?.detections.map(({ bbox: [x1, y1, x2, y2] }, index) => (
                   <div
-                    key={index} aria-hidden="true"
-                    className={`box ${selected === index ? "selected" : ""}`}
+                    key={index}
+                    aria-hidden="true"
+                    className={`box ${selected === index ? "is-selected" : ""}`}
                     style={{
                       left: `${100 * x1 / result.width}%`,
                       top: `${100 * y1 / result.height}%`,
                       width: `${100 * (x2 - x1) / result.width}%`,
                       height: `${100 * (y2 - y1) / result.height}%`,
+                      animationDelay: `${Math.min(index, 6) * 45}ms`,
                     }}
                   ><span>{index + 1}</span></div>
                 ))}
               </div>
             ) : (
-              <div className="drop-content">
-                <p>Drop an MRI image here</p>
-                <span>JPG or PNG · Up to 10 MB</span>
-                <button className="primary" onClick={() => input.current?.click()}>
-                  <Upload size={16} aria-hidden="true" /> Choose image
-                </button>
+              <div className="reference-stage" aria-hidden="true">
+                <div className="reference-crosshair" />
+                <div className="reference-scan" />
+                <div className="reference-frame"><i /><i /><i /><i /></div>
               </div>
             )}
           </div>
-          {error && <p role="alert" className="error">{error}</p>}
-        </section>
-        <section className="results" aria-labelledby="results-title">
-          <div className="panel-heading">
-            <h2 id="results-title">Results</h2>
-            {result && <span className="count">{result.detections.length}</span>}
+          <div className="scanner-footer">
+            <span className="image-name" title={file?.name}>{file?.name ?? "Illustrative MRI"}</span>
+            {result && <span className="image-dimensions">{result.width} × {result.height} px</span>}
+            {busy && <span className="scan-progress" aria-hidden="true" />}
           </div>
-          <div className="result-content" aria-live="polite">
+        </section>
+
+        <aside className="scan-sidebar" aria-label="Scan controls and findings">
+          <section className="side-panel" aria-labelledby="input-title">
+            <h2 id="input-title">Image input</h2>
+            <input
+              hidden ref={input} type="file" aria-label="Choose MRI image"
+              accept="image/jpeg,image/png,.jpg,.jpeg,.png" disabled={busy}
+              onChange={(event) => {
+                chooseFiles(event.currentTarget.files);
+                event.currentTarget.value = "";
+              }}
+            />
+            <button className="file-picker" type="button" disabled={busy} onClick={() => input.current?.click()}>
+              <ImagePlus size={22} strokeWidth={1.6} aria-hidden="true" />
+              <span>
+                <strong>{file ? "Replace image" : "Choose MRI image"}</strong>
+                <small>{file ? "JPG or PNG · Up to 10 MB" : "Or drop a JPG or PNG · Up to 10 MB"}</small>
+              </span>
+            </button>
+            <button className="scan-button" type="button" disabled={!file || busy} onClick={scan}>
+              {busy ? <LoaderCircle className="spinner" size={17} aria-hidden="true" /> : <ScanLine size={17} aria-hidden="true" />}
+              {busy ? "Scanning…" : "Start scan"}
+            </button>
+            {error && <p role="alert" className="scan-error">{error}</p>}
+          </section>
+          <section className="side-panel findings" aria-labelledby="findings-title">
+            <div className="findings-heading">
+              <h2 id="findings-title">Findings</h2>
+              {result && <span>{result.detections.length} {result.detections.length === 1 ? "region" : "regions"}</span>}
+            </div>
             {result?.detections.length ? (
-              <>
-                <div className="result-labels" aria-hidden="true">
-                  <span>Region</span>
-                  <span>Confidence</span>
-                </div>
-                <ul className="detection-list">
-                  {result.detections.map((item, index) => (
-                    <li key={index}>
+              <ul className="detection-list">
+                {result.detections.map((item, index) => {
+                  const confidence = Math.round(item.confidence * 100);
+                  return (
+                    <li key={index} style={{ animationDelay: `${Math.min(index, 6) * 45}ms` }}>
                       <button aria-pressed={selected === index} onClick={() => setSelected(index)}>
                         <span className="region-number">{index + 1}</span>
-                        <span className="region-name">{item.class}</span>
-                        <strong aria-label={`${Math.round(item.confidence * 100)}% model confidence`}>
-                          {Math.round(item.confidence * 100)}%
-                        </strong>
+                        <span className="region-info">
+                          <span className="region-label">{item.class}</span>
+                          <span className="confidence-track" aria-hidden="true">
+                            <span style={{ width: `${confidence}%` }} />
+                          </span>
+                        </span>
+                        <strong aria-label={`${confidence}% model confidence`}>{confidence}%</strong>
                       </button>
                     </li>
-                  ))}
-                </ul>
-              </>
+                  );
+                })}
+              </ul>
             ) : (
-              <div className="result-empty">
+              <div className="findings-empty">
+                <Crosshair size={23} strokeWidth={1.45} aria-hidden="true" />
                 {result ? (
-                  <>
+                  <div>
                     <p>No regions flagged</p>
-                    <span>No detection passed the model’s confidence threshold.</span>
-                  </>
+                    <span>No detection passed the confidence threshold.</span>
+                  </div>
                 ) : (
-                  <span>{busy ? "Analyzing the MRI slice…" : "Analyze an MRI image to see results."}</span>
+                  <p>{busy ? "Looking for suspected regions…" : "Findings will appear here after a scan."}</p>
                 )}
               </div>
             )}
-          </div>
-        </section>
+          </section>
+        </aside>
       </div>
     </>
   );
