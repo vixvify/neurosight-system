@@ -1,4 +1,17 @@
-# NeuroSight
+<div align="center">
+  <img src="assets/neurosight-logo.svg" alt="NeuroSight logo" width="104" height="104" />
+  <h1>NeuroSight</h1>
+  <p><strong>Brain tumor detection in MRI images</strong></p>
+  <p>Upload an MRI slice and view the regions flagged by the YOLO model.</p>
+  <p>
+    <a href="#getting-started">Get started</a> ·
+    <a href="#features">Features</a> ·
+    <a href="#dataset">Dataset</a> ·
+    <a href="docs/architecture.md">Architecture</a>
+  </p>
+</div>
+
+## About
 
 A deep learning-based brain tumor detection system that identifies and localizes suspected tumors in brain MRI images using YOLO and PyTorch.
 
