@@ -1,119 +1,159 @@
-import hashlib
 import random
-import shutil
+from collections import defaultdict
 from pathlib import Path
 
+import cv2
+import numpy as np
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 
-TUMOR_SOURCE = ROOT.parent / "datasets/brain-tumor-e2daca78"
-NORMAL_SOURCE = ROOT / "datasets/raw/br35h/no"
-
-OUTPUT = ROOT / "datasets/processed/v2"
+SOURCE = ROOT / "datasets/raw/lgg"
+OUTPUT = ROOT / "datasets/processed/v3"
 
 SEED = 42
-NORMAL_LIMIT = 1000
-TRAIN_RATIO = 0.8
-
-EXTENSIONS = {".jpg", ".jpeg", ".png", ".bmp"}
+TRAIN_RATIO = 0.70
+VAL_RATIO = 0.15
 
 
-def get_images(directory):
-    images = sorted(
-        p for p in directory.rglob("*")
-        if p.is_file() and p.suffix.lower() in EXTENSIONS
+def collect_patients():
+    patients = defaultdict(list)
+    seen = {}
+
+    for mask in sorted(SOURCE.rglob("*_mask.tif")):
+        image = mask.with_name(
+            mask.name.replace("_mask.tif", ".tif")
+        )
+
+        if not image.exists():
+            raise FileNotFoundError(image)
+
+        if image.name in seen:
+            old_image, old_mask = seen[image.name]
+
+            if (
+                image.read_bytes() != old_image.read_bytes()
+                or mask.read_bytes() != old_mask.read_bytes()
+            ):
+                raise ValueError(f"Conflicting files: {image.name}")
+
+            continue
+
+        seen[image.name] = (image, mask)
+
+        patient_id = "_".join(image.stem.split("_")[:3])
+
+        patients[patient_id].append((image, mask))
+
+    if not patients:
+        raise RuntimeError("No LGG images found")
+
+    return patients
+
+
+def split_patients(patients):
+    ids = sorted(patients.keys())
+    random.Random(SEED).shuffle(ids)
+
+    train_end = int(len(ids) * TRAIN_RATIO)
+    val_end = train_end + int(len(ids) * VAL_RATIO)
+
+    return {
+        "train": ids[:train_end],
+        "val": ids[train_end:val_end],
+        "test": ids[val_end:],
+    }
+
+
+def mask_to_bbox(mask):
+    points = cv2.findNonZero(
+        (mask > 0).astype(np.uint8)
     )
 
-    if not images:
-        raise RuntimeError(f"No images found: {directory}")
+    if points is None:
+        return None
 
-    return images
+    x, y, width, height = cv2.boundingRect(points)
+
+    image_height, image_width = mask.shape
+
+    return (
+        (x + width / 2) / image_width,
+        (y + height / 2) / image_height,
+        width / image_width,
+        height / image_height,
+    )
 
 
-def image_hash(path):
-    return hashlib.sha256(path.read_bytes()).hexdigest()
+def process_image(image_path, mask_path, split):
+    image = cv2.imread(
+        str(image_path),
+        cv2.IMREAD_UNCHANGED,
+    )
 
+    mask = cv2.imread(
+        str(mask_path),
+        cv2.IMREAD_GRAYSCALE,
+    )
 
-def copy_sample(image, label, split, prefix, digest):
-    filename = f"{prefix}_{digest}"
+    if image is None or mask is None:
+        raise RuntimeError(f"Invalid image: {image_path}")
+
+    if image.ndim != 3 or image.shape[2] != 3:
+        raise ValueError(f"Unexpected channels: {image_path}")
+
+    flair = image[:, :, 1]
+
+    if flair.shape != mask.shape:
+        raise ValueError(f"Shape mismatch: {image_path}")
+
+    if flair.dtype != np.uint8:
+        flair = cv2.normalize(
+            flair,
+            None,
+            0,
+            255,
+            cv2.NORM_MINMAX,
+            dtype=cv2.CV_8U,
+        )
+
+    bbox = mask_to_bbox(mask)
 
     image_dest = (
-        OUTPUT / "images" / split
-        / f"{filename}{image.suffix.lower()}"
+        OUTPUT / "images" / split / f"{image_path.stem}.png"
     )
 
     label_dest = (
-        OUTPUT / "labels" / split
-        / f"{filename}.txt"
+        OUTPUT / "labels" / split / f"{image_path.stem}.txt"
     )
 
-    shutil.copy2(image, image_dest)
+    if not cv2.imwrite(str(image_dest), flair):
+        raise RuntimeError(f"Cannot write: {image_dest}")
 
-    if label is None:
+    if bbox is None:
         label_dest.write_text("", encoding="utf-8")
-    else:
-        shutil.copy2(label, label_dest)
+        return False
+
+    label = "0 " + " ".join(f"{value:.8f}" for value in bbox)
+
+    label_dest.write_text(label + "\n", encoding="utf-8")
+
+    return True
 
 
 def main():
     if OUTPUT.exists():
         raise RuntimeError(f"Output already exists: {OUTPUT}")
 
-    seen = set()
-    samples = []
-    normal_images = []
+    patients = collect_patients()
+    splits = split_patients(patients)
 
-    for split in ("val", "train"):
-        image_dir = TUMOR_SOURCE / "images" / split
-        label_dir = TUMOR_SOURCE / "labels" / split
+    print(f"Total patients: {len(patients)}")
 
-        for image in get_images(image_dir):
-            relative = image.relative_to(image_dir)
-            label = label_dir / relative.with_suffix(".txt")
+    for split, patient_ids in splits.items():
+        if not patient_ids:
+            raise RuntimeError(f"Empty split: {split}")
 
-            if not label.exists():
-                raise FileNotFoundError(label)
-
-            if not label.read_text().strip():
-                raise RuntimeError(f"Empty tumor label: {label}")
-
-            digest = image_hash(image)
-
-            if digest in seen:
-                print(f"Skipped duplicate: {image.name}")
-                continue
-
-            seen.add(digest)
-
-            samples.append(
-                (image, label, split, "tumor", digest)
-            )
-
-    for image in get_images(NORMAL_SOURCE):
-        digest = image_hash(image)
-
-        if digest in seen:
-            print(f"Skipped duplicate: {image.name}")
-            continue
-
-        seen.add(digest)
-        normal_images.append((image, digest))
-
-    random.Random(SEED).shuffle(normal_images)
-
-    normal_images = normal_images[:NORMAL_LIMIT]
-
-    split_index = int(len(normal_images) * TRAIN_RATIO)
-
-    for index, (image, digest) in enumerate(normal_images):
-        split = "train" if index < split_index else "val"
-
-        samples.append(
-            (image, None, split, "normal", digest)
-        )
-
-    for split in ("train", "val"):
         (OUTPUT / "images" / split).mkdir(
             parents=True, exist_ok=True
         )
@@ -122,38 +162,42 @@ def main():
             parents=True, exist_ok=True
         )
 
-    for sample in samples:
-        copy_sample(*sample)
+        positive = 0
+        negative = 0
+
+        for patient_id in patient_ids:
+            for image, mask in patients[patient_id]:
+                if process_image(image, mask, split):
+                    positive += 1
+                else:
+                    negative += 1
+
+        print(f"\n===== {split.upper()} =====")
+        print(f"Patients: {len(patient_ids)}")
+        print(f"Positive slices: {positive}")
+        print(f"Negative slices: {negative}")
+        print(f"Total images: {positive + negative}")
+
+        if positive == 0 or negative == 0:
+            raise RuntimeError(f"Unbalanced empty class: {split}")
 
     config = {
         "path": OUTPUT.as_posix(),
         "train": "images/train",
         "val": "images/val",
+        "test": "images/test",
         "names": {
-            0: "tumor"
+            0: "flair_abnormality",
         },
     }
 
     with open(OUTPUT / "data.yaml", "w", encoding="utf-8") as f:
         yaml.safe_dump(config, f, sort_keys=False)
 
-    for split in ("train", "val"):
-        tumors = len(list(
-            (OUTPUT / "images" / split).glob("tumor_*")
-        ))
+    with open(OUTPUT / "patients.yaml", "w", encoding="utf-8") as f:
+        yaml.safe_dump(splits, f, sort_keys=False)
 
-        normals = len(list(
-            (OUTPUT / "images" / split).glob("normal_*")
-        ))
-
-        print(
-            f"{split}: "
-            f"{tumors} tumors, "
-            f"{normals} normal, "
-            f"{tumors + normals} total"
-        )
-
-    print(f"Dataset ready: {OUTPUT / 'data.yaml'}")
+    print(f"\nDataset ready: {OUTPUT}")
 
 
 if __name__ == "__main__":
