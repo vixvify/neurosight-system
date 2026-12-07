@@ -6,22 +6,25 @@ from ultralytics import YOLO
 ROOT = Path(__file__).resolve().parents[1]
 
 DATASET = ROOT / "datasets/processed/v3-normalized/data.yaml"
+WEIGHTS = ROOT / "runs/experiment-03/weights/best.pt"
 
 
 def main():
-    model = YOLO("yolo11n.pt")
+    model = YOLO(str(WEIGHTS))
 
     model.train(
         data=str(DATASET),
-        epochs=10,
+        epochs=20,
         imgsz=640,
         batch=8,
         device=0 if torch.cuda.is_available() else "cpu",
         workers=0,
         project=str(ROOT / "runs"),
-        name="experiment-03",
+        name="experiment-04",
         seed=42,
-        patience=10,
+        patience=7,
+        optimizer="AdamW",
+        lr0=0.0005,
     )
 
 
