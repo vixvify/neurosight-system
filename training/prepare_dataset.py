@@ -9,11 +9,38 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 
 SOURCE = ROOT / "datasets/raw/lgg"
-OUTPUT = ROOT / "datasets/processed/v3"
+OUTPUT = ROOT / "datasets/processed/v3-normalized"
 
 SEED = 42
 TRAIN_RATIO = 0.70
 VAL_RATIO = 0.15
+
+
+def is_low_information(image):
+    foreground_ratio = np.count_nonzero(image > 10) / image.size
+
+    return (
+        np.max(image) < 20
+        or foreground_ratio < 0.01
+    )
+
+def normalize_image(image):
+    image = image.astype(np.float32)
+
+    foreground = image[image > 0]
+
+    if foreground.size == 0:
+        return np.zeros(image.shape, dtype=np.uint8)
+
+    low, high = np.percentile(foreground, [1, 99])
+
+    if high <= low:
+        return np.clip(image, 0, 255).astype(np.uint8)
+
+    normalized = (image - low) / (high - low)
+    normalized = np.clip(normalized, 0, 1)
+
+    return (normalized * 255).astype(np.uint8)
 
 
 def collect_patients():
@@ -84,7 +111,6 @@ def mask_to_bbox(mask):
         height / image_height,
     )
 
-
 def process_image(image_path, mask_path, split):
     image = cv2.imread(
         str(image_path),
@@ -107,15 +133,20 @@ def process_image(image_path, mask_path, split):
     if flair.shape != mask.shape:
         raise ValueError(f"Shape mismatch: {image_path}")
 
-    if flair.dtype != np.uint8:
-        flair = cv2.normalize(
-            flair,
-            None,
-            0,
-            255,
-            cv2.NORM_MINMAX,
-            dtype=cv2.CV_8U,
-        )
+    has_lesion = bool(np.any(mask > 0))
+
+    if flair.dtype == np.uint8 and is_low_information(flair):
+        if has_lesion:
+            print(f"Warning: Dark positive slice: {image_path.name}")
+
+        elif split == "train":
+            print(f"Skipped dark slice: {image_path.name}")
+            return None
+
+        else:
+            print(f"Warning: Dark {split} slice: {image_path.name}")
+
+    flair = normalize_image(flair)
 
     bbox = mask_to_bbox(mask)
 
@@ -134,12 +165,13 @@ def process_image(image_path, mask_path, split):
         label_dest.write_text("", encoding="utf-8")
         return False
 
-    label = "0 " + " ".join(f"{value:.8f}" for value in bbox)
+    label = "0 " + " ".join(
+        f"{value:.8f}" for value in bbox
+    )
 
     label_dest.write_text(label + "\n", encoding="utf-8")
 
     return True
-
 
 def main():
     if OUTPUT.exists():
@@ -164,10 +196,15 @@ def main():
 
         positive = 0
         negative = 0
+        skipped = 0
 
         for patient_id in patient_ids:
             for image, mask in patients[patient_id]:
-                if process_image(image, mask, split):
+                result = process_image(image, mask, split)
+
+                if result is None:
+                    skipped += 1
+                elif result:
                     positive += 1
                 else:
                     negative += 1
@@ -176,6 +213,7 @@ def main():
         print(f"Patients: {len(patient_ids)}")
         print(f"Positive slices: {positive}")
         print(f"Negative slices: {negative}")
+        print(f"Skipped slices: {skipped}")
         print(f"Total images: {positive + negative}")
 
         if positive == 0 or negative == 0:

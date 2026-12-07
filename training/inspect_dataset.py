@@ -4,8 +4,8 @@ from pathlib import Path
 import cv2
 
 ROOT = Path(__file__).resolve().parents[1]
-DATASET = ROOT / "datasets/processed/v3"
-OUTPUT = ROOT / "runs/dataset-v3-preview"
+DATASET = ROOT / "datasets/processed/v3-normalized"
+OUTPUT = ROOT / "runs/dataset-v3-normalized-preview"
 
 
 def main():

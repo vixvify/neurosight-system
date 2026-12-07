@@ -5,7 +5,7 @@ from ultralytics import YOLO
 
 ROOT = Path(__file__).resolve().parents[1]
 
-DATASET = ROOT / "datasets/processed/v3/data.yaml"
+DATASET = ROOT / "datasets/processed/v3-normalized/data.yaml"
 
 
 def main():
