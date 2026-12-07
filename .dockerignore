@@ -1,0 +1,10 @@
+**
+!requirements.txt
+!service/
+!service/requirements.txt
+!service/app/
+!service/app/**
+!training/
+!training/predict.py
+**/__pycache__/
+**/*.pyc
