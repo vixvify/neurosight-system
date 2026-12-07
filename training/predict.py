@@ -10,7 +10,7 @@ def main():
     )
 
     results = model.predict(
-        source=str(ROOT / "samples"),
+        source=str(ROOT / "datasets/samples"),
         conf=0.25,
         save=True,
         project=str(ROOT / "runs"),

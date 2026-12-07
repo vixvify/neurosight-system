@@ -5,7 +5,7 @@ from ultralytics import YOLO
 
 ROOT = Path(__file__).resolve().parents[1]
 
-DATASET = ROOT / "datasets/processed/v2/data.yaml"
+DATASET = ROOT / "datasets/processed/v3-normalized/data.yaml"
 
 
 def main():
@@ -19,9 +19,9 @@ def main():
         device=0 if torch.cuda.is_available() else "cpu",
         workers=0,
         project=str(ROOT / "runs"),
-        name="experiment-02",
-        patience=10,
+        name="experiment-03",
         seed=42,
+        patience=10,
     )
 
 
