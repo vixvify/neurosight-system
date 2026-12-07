@@ -16,3 +16,7 @@ runs/
 
 # Environment
 .env
+
+# Web app
+/app/node_modules/
+/app/dist/

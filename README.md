@@ -45,6 +45,10 @@ The current dataset does not include a separate test split. Independent, patient
 neurosight/
 ├── datasets/
 │   └── brain-tumor.ndjson
+├── app/                  # React MRI workspace
+├── docs/                 # Architecture and Docker setup
+├── service/              # FastAPI inference endpoint
+├── compose.yaml          # Local web and inference containers
 ├── training/
 │   └── train.py
 ├── runs/                 # Generated training results
@@ -55,6 +59,34 @@ neurosight/
 ```
 
 ## Getting Started
+
+### Run with Docker
+
+With the trained checkpoint at `runs/experiment-04/weights/best.pt`, start the
+frontend and inference service with `docker compose up --build -d`. Open
+[NeuroSight](http://127.0.0.1:8080).
+[Docker setup and configuration](docs/docker.md) · [Architecture and API](docs/architecture.md)
+
+### NeuroSight web app
+
+The local web app uses React and Vite in `app/` and a FastAPI service in
+`service/`. It accepts a single JPG or PNG MRI slice and overlays detected
+regions with the model's confidence scores. Uploads are processed in memory.
+
+From the repository root, with the Python virtual environment active:
+
+```powershell
+python -m pip install -r service/requirements.txt
+npm --prefix app ci
+npm --prefix app run build
+python -m uvicorn service.app.main:app --host 127.0.0.1 --port 8000
+```
+
+Open [NeuroSight](http://127.0.0.1:8000). The service uses
+`runs/experiment-04/weights/best.pt`, the same checkpoint as
+`training/predict.py`. Place the trained weights there before analyzing images.
+For frontend development, run `npm --prefix app run dev` in a second terminal
+and open the URL printed by Vite. Its API requests are proxied to port 8000.
 
 ### 1. Clone the repository
 
@@ -164,8 +196,8 @@ Training results are generated under `runs/`, including model checkpoints, loss 
 - [ ] Evaluate and optimize model performance
 - [ ] Establish an independent patient-level test set
 - [ ] Improve dataset coverage, including tumor-free images
-- [ ] Build a FastAPI inference service
-- [ ] Develop a Next.js MRI analysis interface
+- [x] Build a FastAPI inference service
+- [x] Build a React MRI analysis interface
 - [ ] Add automated testing and Docker deployment
 - [ ] Explore ONNX export and inference optimization
 

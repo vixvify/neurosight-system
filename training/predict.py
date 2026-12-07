@@ -2,9 +2,10 @@ from pathlib import Path
 
 import cv2
 import numpy as np
-from ultralytics import YOLO
 
 ROOT = Path(__file__).resolve().parents[1]
+CHECKPOINT = ROOT / "runs/experiment-04/weights/best.pt"
+CONFIDENCE = 0.25
 
 
 def normalize_image(image):
@@ -24,10 +25,36 @@ def normalize_image(image):
     return (np.clip(normalized, 0, 1) * 255).astype(np.uint8)
 
 
+def load_model():
+    from ultralytics import YOLO
+
+    return YOLO(str(CHECKPOINT))
+
+
+def predict_image(model, image):
+    image = cv2.cvtColor(normalize_image(image), cv2.COLOR_GRAY2BGR)
+    return model.predict(
+        source=image,
+        conf=CONFIDENCE,
+        imgsz=640,
+        device="cpu",
+        verbose=False,
+    )[0]
+
+
+def detection_data(result):
+    return [
+        {
+            "class": result.names[int(box.cls.item())],
+            "confidence": round(box.conf.item(), 4),
+            "bbox": box.xyxy.tolist()[0],
+        }
+        for box in result.boxes
+    ]
+
+
 def main():
-    model = YOLO(
-        str(ROOT / "runs/experiment-04/weights/best.pt")
-    )
+    model = load_model()
 
     output = ROOT / "runs/prediction-v3-normalized"
     output.mkdir(parents=True, exist_ok=True)
@@ -38,20 +65,7 @@ def main():
         if image is None:
             continue
 
-        image = normalize_image(image)
-
-        image = cv2.cvtColor(image, cv2.COLOR_GRAY2BGR)
-
-        results = model.predict(
-            source=image,
-            conf=0.25,
-            imgsz=640,
-            device="cpu",
-            verbose=False,
-        )
-
-        result = results[0]
-
+        result = predict_image(model, image)
         cv2.imwrite(
             str(output / path.name),
             result.plot(),
@@ -60,12 +74,8 @@ def main():
         print(f"\nImage: {path.name}")
         print(f"Detections: {len(result.boxes)}")
 
-        for box in result.boxes:
-            print({
-                "class": result.names[int(box.cls.item())],
-                "confidence": round(box.conf.item(), 4),
-                "bbox": box.xyxy.tolist()[0],
-            })
+        for detection in detection_data(result):
+            print(detection)
 
 
 if __name__ == "__main__":

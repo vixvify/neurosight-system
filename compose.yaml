@@ -1,0 +1,32 @@
+services:
+  service:
+    build:
+      context: .
+      dockerfile: service/Dockerfile
+    ports:
+      - "${NEUROSIGHT_BIND_HOST:-127.0.0.1}:${NEUROSIGHT_SERVICE_PORT:-8000}:8000"
+    volumes:
+      - type: bind
+        source: ${NEUROSIGHT_MODEL_DIR:-./runs/experiment-04/weights}
+        target: /srv/neurosight/runs/experiment-04/weights
+        read_only: true
+        bind:
+          create_host_path: false
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/api/health', timeout=3).close()"
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  app:
+    build: ./app
+    ports:
+      - "${NEUROSIGHT_BIND_HOST:-127.0.0.1}:${NEUROSIGHT_APP_PORT:-8080}:80"
+    depends_on:
+      service:
+        condition: service_healthy
