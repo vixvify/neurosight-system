@@ -1,4 +1,4 @@
-import { Crosshair, ImagePlus, LoaderCircle, ScanLine } from "lucide-react";
+import { LoaderCircle, ScanLine, Upload } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { analyzeImage, MAX_IMAGE_BYTES } from "./detection.api";
 import type { DetectionResult } from "./detection.api";
@@ -54,11 +54,26 @@ export function DetectionWorkspace() {
   }
 
   return (
-    <div className="workspace">
-      <section className="panel scan" aria-labelledby="scan-title">
+    <>
+      <div className="workspace-heading">
+        <h1>Brain MRI detection</h1>
+        <button className="primary" disabled={!file || busy} onClick={analyze}>
+          {busy ? <LoaderCircle className="spinner" size={16} aria-hidden="true" /> : <ScanLine size={16} aria-hidden="true" />}
+          {busy ? "Analyzing…" : "Analyze image"}
+        </button>
+      </div>
+      <div className="workspace">
+      <section className="scan" aria-labelledby="scan-title">
         <div className="panel-heading">
           <h2 id="scan-title">MRI image</h2>
-          {file && <button className="secondary" disabled={busy} onClick={() => input.current?.click()}>Replace image</button>}
+          {file && (
+            <div className="file-controls">
+              <span className="filename" title={file.name}>{file.name}</span>
+              <button className="secondary" disabled={busy} onClick={() => input.current?.click()}>
+                Replace image
+              </button>
+            </div>
+          )}
         </div>
         <input
           hidden ref={input} type="file" aria-label="Choose MRI image"
@@ -69,7 +84,7 @@ export function DetectionWorkspace() {
           }}
         />
         <div
-          className={`viewer ${preview ? "has-image" : ""} ${dragging ? "dragging" : ""}`}
+          className={`viewer ${dragging ? "dragging" : ""}`}
           onDragEnter={(event) => {
             event.preventDefault();
             if (++dragDepth.current === 1 && !busy) setDragging(true);
@@ -106,49 +121,54 @@ export function DetectionWorkspace() {
             </div>
           ) : (
             <div className="drop-content">
-              <span className="empty-icon"><ImagePlus size={25} aria-hidden="true" /></span>
               <p>Drop an MRI image here</p>
               <span>JPG or PNG · Up to 10 MB</span>
-              <button className="primary" onClick={() => input.current?.click()}>Choose image</button>
+              <button className="primary" onClick={() => input.current?.click()}>
+                <Upload size={16} aria-hidden="true" /> Choose image
+              </button>
             </div>
           )}
         </div>
-        <div className="scan-actions">
-          <span className="filename" title={file?.name}>{file?.name || "No image selected"}</span>
-          <button className="primary" disabled={!file || busy} onClick={analyze}>
-            {busy ? <LoaderCircle className="spinner" size={17} aria-hidden="true" /> : <ScanLine size={17} aria-hidden="true" />}
-            {busy ? "Analyzing…" : "Analyze image"}
-          </button>
-        </div>
         {error && <p role="alert" className="error">{error}</p>}
       </section>
-      <section className="panel results" aria-labelledby="results-title" aria-busy={busy}>
+      <section className="results" aria-labelledby="results-title">
         <div className="panel-heading">
           <h2 id="results-title">Results</h2>
           {result && <span className="count">{result.detections.length}</span>}
         </div>
         <div className="result-content" aria-live="polite">
           {result?.detections.length ? (
-            <ul className="detection-list">
+            <>
+              <div className="result-labels" aria-hidden="true"><span>Region</span><span>Confidence</span></div>
+              <ul className="detection-list">
               {result.detections.map((item, index) => (
                 <li key={index}>
                   <button aria-pressed={selected === index} onClick={() => setSelected(index)}>
                     <span className="region-number">{index + 1}</span>
-                    <span className="region-name">{item.class}<small>Model confidence</small></span>
-                    <strong>{Math.round(item.confidence * 100)}%</strong>
+                    <span className="region-name">{item.class}</span>
+                    <strong aria-label={`${Math.round(item.confidence * 100)}% model confidence`}>
+                      {Math.round(item.confidence * 100)}%
+                    </strong>
                   </button>
                 </li>
               ))}
-            </ul>
+              </ul>
+            </>
           ) : (
             <div className="result-empty">
-              <Crosshair size={24} aria-hidden="true" />
-              <p>{busy ? "Analyzing image…" : result ? "No regions flagged" : "No results yet"}</p>
-              <span>{result ? "No detection passed the model’s confidence threshold." : busy ? "The model is processing this MRI slice." : "Analyze an image to see detections and model confidence."}</span>
+              {result ? (
+                <>
+                  <p>No regions flagged</p>
+                  <span>No detection passed the model’s confidence threshold.</span>
+                </>
+              ) : (
+                <span>{busy ? "Analyzing the MRI slice…" : "Analyze an MRI image to see results."}</span>
+              )}
             </div>
           )}
         </div>
       </section>
-    </div>
+      </div>
+    </>
   );
 }
