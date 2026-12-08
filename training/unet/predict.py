@@ -19,16 +19,16 @@ DEVICE = torch.device(
 )
 
 
-def load_model(path):
+def load_model(path, *, device=DEVICE):
     checkpoint = torch.load(
         path,
-        map_location=DEVICE,
+        map_location=device,
         weights_only=True,
     )
 
     model = UNet(
         base=checkpoint["base_channels"]
-    ).to(DEVICE)
+    ).to(device)
 
     model.load_state_dict(
         checkpoint["model_state_dict"]
@@ -54,7 +54,7 @@ def predict(model, image, image_size, threshold):
     tensor = torch.from_numpy(resized).float() / 255.0
 
     tensor = tensor.unsqueeze(0).unsqueeze(0)
-    tensor = tensor.to(DEVICE)
+    tensor = tensor.to(next(model.parameters()).device)
 
     logits = model(tensor)
 

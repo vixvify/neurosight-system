@@ -7,8 +7,8 @@ services:
       - "${NEUROSIGHT_BIND_HOST:-127.0.0.1}:${NEUROSIGHT_SERVICE_PORT:-8000}:8000"
     volumes:
       - type: bind
-        source: ${NEUROSIGHT_MODEL_DIR:-./runs/experiment-04/weights}
-        target: /srv/neurosight/runs/experiment-04/weights
+        source: ${NEUROSIGHT_MODEL_DIR:-./runs/experiment-07-unet}
+        target: /srv/neurosight/runs/experiment-07-unet
         read_only: true
         bind:
           create_host_path: false

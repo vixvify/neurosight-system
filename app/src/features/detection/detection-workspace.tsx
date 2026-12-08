@@ -3,15 +3,15 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { analyzeImage, MAX_IMAGE_BYTES } from "./detection.api";
-import type { DetectionResult } from "./detection.api";
+import type { SegmentationResult } from "./detection.api";
 
 export function DetectionWorkspace() {
   const input = useRef<HTMLInputElement>(null);
   const dragDepth = useRef(0);
   const [file, setFile] = useState<File>();
   const [preview, setPreview] = useState("");
-  const [result, setResult] = useState<DetectionResult>();
-  const [selected, setSelected] = useState(0);
+  const [result, setResult] = useState<SegmentationResult>();
+  const [showMask, setShowMask] = useState(true);
   const [busy, setBusy] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [error, setError] = useState("");
@@ -36,7 +36,6 @@ export function DetectionWorkspace() {
     }
     setFile(next);
     setResult(undefined);
-    setSelected(0);
     setError("");
   }
 
@@ -44,7 +43,7 @@ export function DetectionWorkspace() {
     if (!file || busy) return;
     setError("");
     setResult(undefined);
-    setSelected(0);
+    setShowMask(true);
     setBusy(true);
     try {
       setResult(await analyzeImage(file));
@@ -99,20 +98,14 @@ export function DetectionWorkspace() {
                 <img className="mri-image" src={preview} alt="Uploaded MRI slice" />
                 {busy && <div className="scan-sweep" aria-hidden="true" />}
                 {!busy && result && <div className="scan-flash" aria-hidden="true" />}
-                {result?.detections.map(({ bbox: [x1, y1, x2, y2] }, index) => (
-                  <div
-                    key={index}
+                {result?.mask_png && showMask && (
+                  <img
+                    className="segmentation-mask"
+                    src={`data:image/png;base64,${result.mask_png}`}
+                    alt=""
                     aria-hidden="true"
-                    className={`box ${selected === index ? "is-selected" : ""}`}
-                    style={{
-                      left: `${100 * x1 / result.width}%`,
-                      top: `${100 * y1 / result.height}%`,
-                      width: `${100 * (x2 - x1) / result.width}%`,
-                      height: `${100 * (y2 - y1) / result.height}%`,
-                      animationDelay: `${Math.min(index, 6) * 45}ms`,
-                    }}
-                  ><span>{index + 1}</span></div>
-                ))}
+                  />
+                )}
               </div>
             ) : (
               <div className="empty-viewer">
@@ -154,37 +147,29 @@ export function DetectionWorkspace() {
             {error && <p role="alert" className="scan-error">{error}</p>}
           </section>
           <section className="side-panel findings" aria-labelledby="findings-title">
-            <div className="findings-heading">
-              <h2 id="findings-title">Findings</h2>
-              {result && <span>{result.detections.length} {result.detections.length === 1 ? "region" : "regions"}</span>}
-            </div>
-            {result?.detections.length ? (
-              <ul className="detection-list">
-                {result.detections.map((item, index) => {
-                  const confidence = Math.round(item.confidence * 100);
-                  return (
-                    <li key={index} style={{ animationDelay: `${Math.min(index, 6) * 45}ms` }}>
-                      <button aria-pressed={selected === index} onClick={() => setSelected(index)}>
-                        <span className="region-number">{index + 1}</span>
-                        <span className="region-info">
-                          <span className="region-label">{item.class}</span>
-                          <span className="confidence-track" aria-hidden="true">
-                            <span style={{ width: `${confidence}%` }} />
-                          </span>
-                        </span>
-                        <strong aria-label={`${confidence}% model confidence`}>{confidence}%</strong>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
+            <h2 id="findings-title">Findings</h2>
+            {result?.mask_png ? (
+              <div className="mask-details">
+                <label className="mask-toggle">
+                  <span><i aria-hidden="true" /> Show mask</span>
+                  <input
+                    type="checkbox"
+                    checked={showMask}
+                    onChange={(event) => setShowMask(event.target.checked)}
+                  />
+                </label>
+                <dl className="mask-metrics">
+                  <div><dt>Image covered</dt><dd>{(result.coverage * 100).toFixed(2)}%</dd></div>
+                  <div><dt>Pixel threshold</dt><dd>{Math.round(result.threshold * 100)}%</dd></div>
+                </dl>
+              </div>
             ) : (
               <div className="findings-empty">
                 <Crosshair size={23} strokeWidth={1.45} aria-hidden="true" />
                 {result ? (
                   <div>
                     <p>No regions flagged</p>
-                    <span>No detection passed the confidence threshold.</span>
+                    <span>No pixel reached the {Math.round(result.threshold * 100)}% mask threshold.</span>
                   </div>
                 ) : (
                   <p>{busy ? "Looking for suspected regions…" : "Findings will appear here after a scan."}</p>

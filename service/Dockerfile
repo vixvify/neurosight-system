@@ -2,20 +2,18 @@ FROM python:3.13-slim-bookworm
 WORKDIR /srv/neurosight
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONUNBUFFERED=1 \
-    YOLO_CONFIG_DIR=/tmp/ultralytics \
-    YOLO_AUTOINSTALL=false
+    PYTHONUNBUFFERED=1
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends libgl1 libglib2.0-0 libgomp1 \
     && rm -rf /var/lib/apt/lists/*
 
-COPY requirements.txt ./
 COPY service/requirements.txt ./service/
-RUN python -m pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu torch torchvision \
+RUN python -m pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu torch \
     && python -m pip install --no-cache-dir -r service/requirements.txt
 
-COPY training/predict.py ./training/
+COPY training/prepare_dataset.py ./training/
+COPY training/unet/model.py training/unet/predict.py ./training/unet/
 COPY service/app/ ./service/app/
 
 USER 10001:10001

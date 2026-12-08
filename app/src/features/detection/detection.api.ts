@@ -1,18 +1,14 @@
 export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 
-export type Detection = {
-  class: string;
-  confidence: number;
-  bbox: [number, number, number, number];
-};
-
-export type DetectionResult = {
+export type SegmentationResult = {
   width: number;
   height: number;
-  detections: Detection[];
+  mask_png: string | null;
+  coverage: number;
+  threshold: number;
 };
 
-export async function analyzeImage(file: File): Promise<DetectionResult> {
+export async function analyzeImage(file: File): Promise<SegmentationResult> {
   let response: Response;
   try {
     response = await fetch("/api/detect", { method: "POST", body: file });

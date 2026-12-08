@@ -1,8 +1,8 @@
 <div align="center">
   <img src="assets/neurosight-logo.svg" alt="NeuroSight logo" width="104" height="104" />
   <h1>NeuroSight</h1>
-  <p><strong>Brain tumor detection in MRI images</strong></p>
-  <p>Upload an MRI slice and view the regions flagged by the YOLO model.</p>
+  <p><strong>Brain tumor segmentation in MRI images</strong></p>
+  <p>Upload an MRI slice and view the U-Net segmentation mask over the image.</p>
   <p>
     <a href="#getting-started">Get started</a> ·
     <a href="#features">Features</a> ·
@@ -13,18 +13,18 @@
 
 ## About
 
-A deep learning-based brain tumor detection system that identifies and localizes suspected tumors in brain MRI images using YOLO and PyTorch.
+NeuroSight uses a PyTorch U-Net to highlight suspected tumor regions in individual MRI slices.
 
 NeuroSight is an educational computer vision project focused on model training, object detection, and evaluation for medical imaging.
 
 ## Features
 
-- Brain tumor detection and localization using YOLO11n
+- Brain tumor segmentation using U-Net
 - Transfer learning with pretrained model weights
 - MRI image and bounding box dataset support
 - Model training and validation with Ultralytics
 - Model checkpoints and training metrics
-- Inference with bounding boxes and confidence scores
+- Mask overlay with a visibility toggle and image coverage
 - CPU and compatible NVIDIA CUDA GPU support
 
 ## Tech Stack
@@ -33,14 +33,16 @@ NeuroSight is an educational computer vision project focused on model training, 
 | --- | --- |
 | Python | Core programming language |
 | PyTorch | Deep learning framework |
-| Ultralytics YOLO | Object detection, training, and inference |
+| Ultralytics YOLO | Earlier object detection experiments |
 | OpenCV | Image processing |
 | NumPy | Numerical computation |
 | Matplotlib | Data and training result visualization |
 
 ## Dataset
 
-The project uses the [Ultralytics Brain Tumor Dataset](https://docs.ultralytics.com/datasets/detect/brain-tumor/) in NDJSON format.
+The U-Net is trained on LGG FLAIR MRI slices with segmentation masks. The preparation script uses patient-level train, validation, and test splits. [U-Net dataset preparation](training/unet/prepare_dataset.py)
+
+The earlier YOLO baseline used the [Ultralytics Brain Tumor Dataset](https://docs.ultralytics.com/datasets/detect/brain-tumor/) in NDJSON format.
 
 | Split | Images |
 | --- | ---: |
@@ -50,7 +52,7 @@ The project uses the [Ultralytics Brain Tumor Dataset](https://docs.ultralytics.
 
 The dataset contains MRI images and bounding box annotations for tumor localization. The NDJSON file provides image references, annotations, and dataset splits. Ultralytics can download and convert the referenced data during training.
 
-The current dataset does not include a separate test split. Independent, patient-level evaluation is needed before making claims about generalization.
+The YOLO baseline dataset has train and validation splits. Independent evaluation is needed before making claims about generalization.
 
 ## Project Structure
 
@@ -75,7 +77,7 @@ neurosight/
 
 ### Run with Docker
 
-With the trained checkpoint at `runs/experiment-04/weights/best.pt`, start the
+With the trained checkpoint at `runs/experiment-07-unet/best.pt`, start the
 frontend and inference service with `docker compose up --build -d`. Open
 [NeuroSight](http://127.0.0.1:8080).
 [Docker setup and configuration](docs/docker.md) · [Architecture and API](docs/architecture.md)
@@ -83,8 +85,8 @@ frontend and inference service with `docker compose up --build -d`. Open
 ### NeuroSight web app
 
 The local web app uses React and Vite in `app/` and a FastAPI service in
-`service/`. It accepts a single JPG or PNG MRI slice and overlays detected
-regions with the model's confidence scores. Uploads are processed in memory.
+`service/`. It accepts a single JPG or PNG MRI slice and displays the U-Net mask
+at the original image dimensions. Uploads are processed in memory.
 
 From the repository root, with the Python virtual environment active:
 
@@ -96,10 +98,12 @@ python -m uvicorn service.app.main:app --host 127.0.0.1 --port 8000
 ```
 
 Open [NeuroSight](http://127.0.0.1:8000). The service uses
-`runs/experiment-04/weights/best.pt`, the same checkpoint as
-`training/predict.py`. Place the trained weights there before analyzing images.
+`runs/experiment-07-unet/best.pt`, the same checkpoint as
+`training/unet/predict.py`. Place the trained weights there before analyzing images.
 For frontend development, run `npm --prefix app run dev` in a second terminal
 and open the URL printed by Vite. Its API requests are proxied to port 8000.
+
+## Earlier YOLO experiments
 
 ### 1. Clone the repository
 

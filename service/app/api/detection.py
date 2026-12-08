@@ -1,6 +1,8 @@
+from base64 import b64encode
 import logging
 from functools import lru_cache
 from io import BytesIO
+from pathlib import Path
 from threading import Lock
 
 import cv2
@@ -9,10 +11,11 @@ from fastapi.concurrency import run_in_threadpool
 import numpy as np
 from PIL import Image, UnidentifiedImageError
 
-from training import predict
+from training.prepare_dataset import normalize_image
 
 MAX_BYTES = 10 * 1024 * 1024
 MAX_PIXELS = 16_000_000
+CHECKPOINT = Path(__file__).resolve().parents[3] / "runs/experiment-07-unet/best.pt"
 logger = logging.getLogger(__name__)
 inference_lock = Lock()
 router = APIRouter()
@@ -20,7 +23,19 @@ router = APIRouter()
 
 @lru_cache(maxsize=1)
 def load_model():
-    return predict.load_model()
+    from training.unet import predict
+
+    model, checkpoint = predict.load_model(CHECKPOINT, device="cpu")
+    return model, checkpoint["image_size"], checkpoint["threshold"]
+
+
+def encode_mask(mask):
+    height, width = mask.shape
+    overlay = Image.frombytes("P", (width, height), mask.tobytes())
+    overlay.putpalette([0, 0, 0, 98, 225, 198])
+    output = BytesIO()
+    overlay.save(output, format="PNG", bits=1, transparency=0)
+    return b64encode(output.getvalue()).decode("ascii")
 
 
 def detect(data: bytearray):
@@ -41,19 +56,30 @@ def detect(data: bytearray):
         raise HTTPException(422, "The image could not be decoded.") from exc
     if image is None:
         raise HTTPException(422, "The image could not be decoded.")
-    if not predict.CHECKPOINT.is_file():
+    if not CHECKPOINT.is_file():
         raise HTTPException(503, "Model weights are missing. Check the Python service setup.")
 
     try:
+        from training.unet import predict
+
+        normalized = normalize_image(image)
         with inference_lock:
-            result = predict.predict_image(load_model(), image)
-            detections = predict.detection_data(result)
+            model, image_size, threshold = load_model()
+            mask, _ = predict.predict(model, normalized, image_size, threshold)
+        pixels = int(np.count_nonzero(mask))
+        mask_png = encode_mask(mask) if pixels else None
     except Exception as exc:
         logger.exception("MRI inference failed")
         raise HTTPException(500, "Analysis failed. Check the Python service log and try again.") from exc
 
     height, width = image.shape
-    return {"width": width, "height": height, "detections": detections}
+    return {
+        "width": width,
+        "height": height,
+        "mask_png": mask_png,
+        "coverage": pixels / mask.size,
+        "threshold": threshold,
+    }
 
 
 @router.post("/detect")
