@@ -1,4 +1,7 @@
--r ../requirements.txt
 fastapi
-uvicorn
+numpy
+opencv-python
 pillow
+pyyaml
+torch
+uvicorn

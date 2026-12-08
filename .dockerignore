@@ -1,10 +1,12 @@
 **
-!requirements.txt
 !service/
 !service/requirements.txt
 !service/app/
 !service/app/**
 !training/
-!training/predict.py
+!training/prepare_dataset.py
+!training/unet/
+!training/unet/model.py
+!training/unet/predict.py
 **/__pycache__/
 **/*.pyc
