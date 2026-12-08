@@ -99,7 +99,6 @@ class UNet(nn.Module):
         ):
             x = up(x)
 
-            # Skip Connection
             x = torch.cat([x, skip], dim=1)
 
             x = decoder(x)

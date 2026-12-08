@@ -115,15 +115,15 @@ export function DetectionWorkspace() {
                 ))}
               </div>
             ) : (
-              <div className="reference-stage" aria-hidden="true">
-                <div className="reference-crosshair" />
-                <div className="reference-scan" />
-                <div className="reference-frame"><i /><i /><i /><i /></div>
+              <div className="empty-viewer">
+                <div className="empty-frame" aria-hidden="true"><i /><i /><i /><i /></div>
+                <ScanLine size={27} strokeWidth={1.35} aria-hidden="true" />
+                <p>Drop an MRI image here</p>
               </div>
             )}
           </div>
           <div className="scanner-footer">
-            <span className="image-name" title={file?.name}>{file?.name ?? "Illustrative MRI"}</span>
+            <span className="image-name" title={file?.name}>{file?.name ?? "No image loaded"}</span>
             {result && <span className="image-dimensions">{result.width} × {result.height} px</span>}
             {busy && <span className="scan-progress" aria-hidden="true" />}
           </div>
@@ -144,7 +144,7 @@ export function DetectionWorkspace() {
               <ImagePlus size={22} strokeWidth={1.6} aria-hidden="true" />
               <span>
                 <strong>{file ? "Replace image" : "Choose MRI image"}</strong>
-                <small>{file ? "JPG or PNG · Up to 10 MB" : "Or drop a JPG or PNG · Up to 10 MB"}</small>
+                <small>JPG or PNG · Up to 10 MB</small>
               </span>
             </button>
             <button className="scan-button" type="button" disabled={!file || busy} onClick={scan}>

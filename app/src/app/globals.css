@@ -126,45 +126,32 @@ h2 { margin: 0; font-size: .9375rem; font-weight: 650; }
 
 .viewer.has-upload { background: #050505; }
 
-.reference-stage {
+.empty-viewer {
   position: relative;
   display: grid;
-  place-items: center;
-  width: min(100%, 43svh, 432px);
-  aspect-ratio: 1;
+  justify-items: center;
+  align-content: center;
+  gap: 12px;
+  width: min(100%, 300px);
+  min-height: 162px;
+  padding: 16px;
+  color: #bdbdbd;
+  text-align: center;
 }
 
-.reference-scan {
-  width: 93%;
-  aspect-ratio: 1;
-  background: url("../features/detection/assets/mri-illustration.png") center / contain no-repeat;
-  mix-blend-mode: screen;
-  opacity: .88;
-  animation: image-in .45s ease-out both;
-}
-
-.reference-crosshair {
-  position: absolute;
-  inset: -22px;
-  background:
-    linear-gradient(#4b4b4b, #4b4b4b) center / 1px 100%,
-    linear-gradient(#4b4b4b, #4b4b4b) center / 100% 1px;
-  background-repeat: no-repeat;
-  opacity: .5;
-  mask-image: radial-gradient(closest-side, transparent 84%, #000 100%);
-}
-
-.reference-frame { position: absolute; inset: 0; pointer-events: none; }
-.reference-frame i {
+.empty-viewer p { margin: 0; font-size: .9375rem; }
+.empty-frame { position: absolute; inset: 0; pointer-events: none; }
+.empty-frame i {
   position: absolute;
   width: 18px;
   height: 18px;
-  border: 0 solid #797979;
+  border: 0 solid #525252;
 }
-.reference-frame i:nth-child(1) { top: 0; left: 0; border-width: 1px 0 0 1px; }
-.reference-frame i:nth-child(2) { top: 0; right: 0; border-width: 1px 1px 0 0; }
-.reference-frame i:nth-child(3) { bottom: 0; left: 0; border-width: 0 0 1px 1px; }
-.reference-frame i:nth-child(4) { bottom: 0; right: 0; border-width: 0 1px 1px 0; }
+.empty-frame i:nth-child(1) { top: 0; left: 0; border-width: 1px 0 0 1px; }
+.empty-frame i:nth-child(2) { top: 0; right: 0; border-width: 1px 1px 0 0; }
+.empty-frame i:nth-child(3) { bottom: 0; left: 0; border-width: 0 0 1px 1px; }
+.empty-frame i:nth-child(4) { bottom: 0; right: 0; border-width: 0 1px 1px 0; }
+.is-dragging .empty-frame i { border-color: #ddd; }
 
 .scan-sidebar { display: grid; gap: 15px; min-width: 0; }
 .side-panel { padding: 17px; }
@@ -372,7 +359,6 @@ footer { margin: 16px 0 26px; color: var(--muted); font-size: .8125rem; }
   .workspace-heading { margin: 25px 0 21px; }
   .scan-sidebar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .viewer { min-height: clamp(290px, 46svh, 430px); padding: 18px; }
-  .reference-stage { width: min(100%, 37svh, 350px); }
 }
 
 @media (max-width: 545px) {
